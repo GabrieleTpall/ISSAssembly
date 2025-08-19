@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>ISS Assembly — Gioco Mobile</title>
+  <style>
+    :root{
+      --bg:#0f172a;           /* blu notte */
+      --panel:#111827;        /* grigio-blu scuro */
+      --card:#1f2937;         /* card */
+      --text:#e5e7eb;         /* testo principale */
+      --muted:#94a3b8;        /* testo secondario */
+      --accent:#38bdf8;       /* ciano */
+      --good:#22c55e;         /* verde */
+      --bad:#ef4444;          /* rosso */
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+      --space:12px;
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Helvetica,Arial,sans-serif;background:linear-gradient(180deg,#0b1024,#0f172a 25%,#0f172a);color:var(--text)}
+    .app{display:flex;flex-direction:column;height:100%}
+
+    /* Header */
+    header{padding:10px var(--space);display:flex;align-items:center;gap:10px;background:rgba(2,6,23,.6);backdrop-filter:blur(6px);position:sticky;top:0;z-index:50;border-bottom:1px solid rgba(148,163,184,.15)}
+    header .title{font-weight:700;letter-spacing:.3px}
+    header .pill{padding:6px 10px;border-radius:999px;background:rgba(56,189,248,.15);color:var(--accent);font-size:.85rem}
+    header .stats{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:.9rem}
+    header .stats span{opacity:.9}
+
+    /* Layout principale: sinistra ISS, destra elenco moduli */
+    .main{display:grid;grid-template-columns:1.2fr .8fr;gap:var(--space);padding:var(--space);height:calc(100% - 58px)}
+
+    /* Pannello ISS */
+    .iss-panel{background:rgba(17,24,39,.7);border:1px solid rgba(148,163,184,.15);border-radius:var(--radius);padding:10px;display:flex;flex-direction:column;min-height:0}
+    .iss-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+    .iss-toolbar .indizio{flex:1;background:rgba(31,41,55,.7);border:1px solid rgba(148,163,184,.12);padding:10px;border-radius:12px;font-size:.95rem}
+    .iss-toolbar .year{white-space:nowrap;font-weight:700;color:#fbbf24}
+
+    .iss-canvas{position:relative;flex:1;border-radius:12px;overflow:hidden;background:
+      radial-gradient(1000px 500px at 120% -50%, rgba(56,189,248,.08), transparent 60%),
+      radial-gradient(800px 400px at -10% 120%, rgba(34,197,94,.08), transparent 60%),
+      url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="%2300a2ff" stop-opacity="0.08"/><stop offset="100%" stop-color="%2300a2ff" stop-opacity="0"/></radialGradient></defs><rect width="200" height="200" fill="url(%23g)"/></svg>');
+      background-size:cover;border:1px solid rgba(148,163,184,.12)}
+
+    .legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:.8rem;color:var(--muted)}
+    .legend .dot{width:10px;height:10px;border-radius:50% ;display:inline-block;margin-right:6px;vertical-align:middle}
+
+    /* Timeline anni */
+    .timeline{margin:8px 0 4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    .tick{font-size:.78rem;color:var(--muted);opacity:.7;padding:4px 8px;border:1px solid rgba(148,163,184,.12);border-radius:999px}
+    .tick.active{background:rgba(250,204,21,.15);border-color:rgba(250,204,21,.4);color:#fde68a;opacity:1}
+
+    /* Elenco moduli */
+    .sidebar{background:rgba(17,24,39,.7);border:1px solid rgba(148,163,184,.15);border-radius:var(--radius);display:flex;flex-direction:column;min-height:0}
+    .sidebar-header{padding:10px;border-bottom:1px solid rgba(148,163,184,.12);display:flex;align-items:center;gap:8px}
+    .sidebar-header input{flex:1;background:#0b1223;border:1px solid rgba(148,163,184,.2);color:var(--text);padding:10px;border-radius:12px}
+    .list{padding:10px;overflow:auto;display:grid;gap:10px;grid-auto-rows:minmax(64px,auto)}
+    .mod-card{background:var(--card);border:1px solid rgba(148,163,184,.15);border-radius:14px;padding:10px;display:flex;gap:10px;align-items:center;box-shadow:var(--shadow)}
+    .mod-card .badge{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#0b1223}
+    .mod-card .info{flex:1}
+    .mod-card .info .name{font-weight:700}
+    .mod-card .info .sub{font-size:.85rem;color:var(--muted)}
+    .mod-card button{background:var(--accent);border:none;color:#06202c;font-weight:800;border-radius:10px;padding:8px 10px}
+
+    /* Modal Dettagli - testo bianco su scuro, richiesto */
+    .modal{position:fixed;inset:0;background:rgba(0,6,20,.75);display:none;align-items:flex-end}
+    .modal.open{display:flex}
+    .sheet{background:linear-gradient(180deg,#0a0f1f,#0b1223);color:#fff;border-top-left-radius:20px;border-top-right-radius:20px;width:100%;max-height:80%;overflow:auto;border:1px solid rgba(148,163,184,.2)}
+    .sheet header{position:sticky;top:0;background:transparent;padding:12px 16px;border-bottom:1px solid rgba(148,163,184,.15)}
+    .sheet .content{padding:14px 16px;display:grid;gap:8px}
+    .kv{display:grid;grid-template-columns:120px 1fr;gap:6px;font-size:.95rem}
+    .kv .k{color:#a5b4fc}
+    .kv .v{color:#f8fafc}
+    .sheet .btns{display:flex;gap:8px;padding:12px 16px;border-top:1px solid rgba(148,163,184,.12)}
+    .btn{padding:10px 12px;border-radius:12px;border:none;font-weight:800}
+    .btn.primary{background:var(--good);color:#042d17}
+    .btn.ghost{background:#0b1223;color:#d1d5db;border:1px solid rgba(148,163,184,.25)}
+
+    /* Toast */
+    .toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#0b1223;border:1px solid rgba(148,163,184,.25);color:#e6fbff;padding:10px 14px;border-radius:12px;box-shadow:var(--shadow);display:none}
+    .toast.show{display:block}
+
+    /* Overlay finale */
+    .win{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(1200px 600px at 50% -20%, rgba(56,189,248,.15), rgba(0,0,0,.8));}
+    .win.open{display:flex}
+    .win-card{background:linear-gradient(180deg,#071226,#0a1c33);border:1px solid rgba(148,163,184,.25);color:#e6fbff;padding:24px;border-radius:18px;max-width:520px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+    .win-card h2{margin:0 0 10px}
+    .win-card p{opacity:.9}
+
+    /* SVG ISS */
+    svg{width:100%;height:100%}
+    .slot{stroke-dasharray:4 3;stroke:rgba(148,163,184,.5);fill:rgba(148,163,184,.08)}
+    .placed{stroke:#fff;stroke-width:1.2}
+    .lbl{font-size:9px;fill:#e5e7eb}
+
+    /* Responsivo per mobile stretto */
+    @media (max-width: 860px){
+      .main{grid-template-columns:1fr;grid-template-rows:auto auto;height:auto}
+      .sidebar{min-height:46vh}
+      .iss-panel{min-height:48vh}
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title">🚀 <span>ISS Assembly</span></div>
+      <div class="pill">Versione Mobile · Italiano</div>
+      <div class="stats">
+        <span id="progressTxt">Moduli corretti: 0/20</span>
+        <span>·</span>
+        <span id="checkpointTxt">Checkpoint: 0</span>
+      </div>
+    </header>
+
+    <div class="main">
+      <!-- Pannello ISS -->
+      <section class="iss-panel">
+        <div class="iss-toolbar">
+          <div class="indizio" id="indizioBox">Indizio: —</div>
+          <div class="year" id="yearBox">Anno target: —</div>
+        </div>
+
+        <div class="timeline" id="timeline"></div>
+
+        <div class="iss-canvas">
+          <svg viewBox="0 0 520 300" id="issSvg" aria-label="Schema ISS">
+            <!-- sfondo Terra stilizzato -->
+            <defs>
+              <linearGradient id="solarp" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#184b78"/>
+                <stop offset="100%" stop-color="#0a243d"/>
+              </linearGradient>
+            </defs>
+
+            <!-- Traliccio principale (stilizzato) -->
+            <rect x="150" y="140" width="220" height="8" fill="#9ca3af" opacity="0.45"/>
+            <!-- Pannelli solari (decorativi) -->
+            <rect x="110" y="120" width="36" height="48" fill="url(#solarp)" opacity="0.55"/>
+            <rect x="390" y="120" width="36" height="48" fill="url(#solarp)" opacity="0.55"/>
+
+            <!-- I "slot" dei moduli verranno inseriti via JS -->
+          </svg>
+        </div>
+
+        <div class="legend">
+          <span><span class="dot" style="background:#c0392b"></span>Roscosmos</span>
+          <span><span class="dot" style="background:#2980b9"></span>NASA/USA</span>
+          <span><span class="dot" style="background:#27ae60"></span>ESA</span>
+          <span><span class="dot" style="background:#8e44ad"></span>JAXA</span>
+          <span><span class="dot" style="background:#7f8c8d"></span>Commerciale</span>
+        </div>
+      </section>
+
+      <!-- Elenco moduli -->
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <input id="search" placeholder="Cerca modulo… (nome, agenzia, anno)" />
+        </div>
+        <div class="list" id="list"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Modal Dettagli -->
+  <div class="modal" id="modal">
+    <div class="sheet">
+      <header>
+        <div style="display:flex;align-items:center;gap:8px;justify-content:space-between">
+          <div style="font-weight:800" id="mTitle">Dettagli modulo</div>
+          <button class="btn ghost" id="closeModal">Chiudi</button>
+        </div>
+      </header>
+      <div class="content" id="mContent"></div>
+      <div class="btns">
+        <button class="btn primary" id="attachBtn">Aggancia alla ISS</button>
+        <button class="btn ghost" id="backBtn">Indietro</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Vittoria -->
+  <div class="win" id="win">
+    <div class="win-card">
+      <h2>🎉 Complimenti, Assemblaggio Completato!</h2>
+      <p>Hai montato correttamente tutti i 20 moduli della Stazione Spaziale Internazionale.
+        Pannelli in assetto, sistemi nominali, equipaggio al lavoro. Benvenuto in orbita a 400 km dalla Terra.
+      </p>
+    </div>
+  </div>
+
+  <script>
+  // ==========================
+  // Dataset moduli (20 totali)
+  // ==========================
+  const MODULES = [
+    // RUSSIA (7)
+    {
+      id:'zarya', nome:'Zarya (FGB)', agenzia:'Roscosmos', anno:1998, tipo:'Energia/Propulsione/Carico',
+      massaKg:19300, lunghezzaM:12.6, diametroM:4.1,
+      lancio:{data:'1998-11-20', vettore:'Proton-K', sito:'Baikonur'},
+      vitaABordo:'Nessun equipaggio al lancio; fornì energia e controllo iniziali per assemblaggio.',
+      attrezzature:['Pannelli solari', 'Serbatoi propellente', 'Giroscopi'],
+      curiosita:'"Zarya" significa Alba. Primo mattone della ISS.',
+      indizi:{
+        facile:'Primo modulo della ISS, costruito in Russia ma finanziato dagli USA.',
+        medio:'Ha fornito energia e controllo d’assetto nei primi anni.',
+        difficile:'FGB con pannelli solari e serbatoi; lanciato su Proton-K nel 1998.'
+      },
+      slot:{shape:'rect', x:200, y:140, w:28, h:14, color:'#c0392b', label:'Zarya'}
+    },
+    {
+      id:'zvezda', nome:'Zvezda (Service Module)', agenzia:'Roscosmos', anno:2000, tipo:'Abitazione/Supporto vitale',
+      massaKg:20300, lunghezzaM:13.1, diametroM:4.15,
+      lancio:{data:'2000-07-12', vettore:'Proton-K', sito:'Baikonur'},
+      vitaABordo:'Dal 2 novembre 2000 consente presenza umana continua (Expedition 1).',
+      attrezzature:['Cabine', 'Cucina', 'Bagno', 'Sistema vita', 'Motori'],
+      curiosita:'Il “cuore” del segmento russo; significa Stella.',
+      indizi:{
+        facile:'Modulo russo che rende la ISS abitabile dal 2000.',
+        medio:'Include cucina, cabine e sistema di supporto vitale.',
+        difficile:'Service Module con propulsione propria, lanciato su Proton-K.'
+      },
+      slot:{shape:'rect', x:120, y:140, w:30, h:14, color:'#c0392b', label:'Zvezda'}
+    },
+    {
+      id:'pirs', nome:'Pirs', agenzia:'Roscosmos', anno:2001, tipo:'Docking/Airlock',
+      massaKg:3600, lunghezzaM:4.1, diametroM:2.6,
+      lancio:{data:'2001-09-14', vettore:'Soyuz-U', sito:'Baikonur'},
+      vitaABordo:'Usato per EVA e attracchi fino al 2021 (poi sostituito da Nauka).',
+      attrezzature:['Porto di attracco', 'Condotti EVA'],
+      curiosita:'Smantellato per far posto a Nauka.',
+      indizi:{
+        facile:'Piccolo modulo russo per attracchi ed EVA (fino al 2021).',
+        medio:'Gemello per funzione di un altro modulo di nome “Ricerca”.',
+        difficile:'Lanciato su Soyuz-U nel 2001; servì come airlock russo.'
+      },
+      slot:{shape:'rect', x:120, y:210, w:18, h:12, color:'#c0392b', label:'Pirs'}
+    },
+    {
+      id:'poisk', nome:'Poisk', agenzia:'Roscosmos', anno:2009, tipo:'Docking/Airlock',
+      massaKg:3600, lunghezzaM:4.1, diametroM:2.6,
+      lancio:{data:'2009-11-10', vettore:'Soyuz-U', sito:'Baikonur'},
+      vitaABordo:'Usato come porto di attracco ed EVA sul segmento russo.',
+      attrezzature:['Porto di attracco', 'Condotti EVA'],
+      curiosita:'Significa “Ricerca”; funzioni simili a Pirs.',
+      indizi:{
+        facile:'Modulo russo per attracchi, nome significa “Ricerca”.',
+        medio:'È il “gemello” operativo di Pirs.',
+        difficile:'Lanciato nel 2009 su Soyuz-U, posizionato sul segmento russo.'
+      },
+      slot:{shape:'rect', x:120, y:90, w:18, h:12, color:'#c0392b', label:'Poisk'}
+    },
+    {
+      id:'rassvet', nome:'Rassvet', agenzia:'Roscosmos', anno:2010, tipo:'Cargo/Docking',
+      massaKg:5300, lunghezzaM:6.0, diametroM:2.2,
+      lancio:{data:'2010-05-14', vettore:'Space Shuttle Atlantis (STS-132)', sito:'KSC'},
+      vitaABordo:'Porto di attracco aggiuntivo e stoccaggio.',
+      attrezzature:['Porto di attracco', 'Stiva cargo'],
+      curiosita:'Significa “Alba”; portato dallo Shuttle.',
+      indizi:{
+        facile:'Modulo russo portato dallo Shuttle nel 2010.',
+        medio:'Nome significa “Alba” (come Zarya) ma funge da docking/cargo.',
+        difficile:'Installato sotto il segmento di collegamento vicino a Zarya.'
+      },
+      slot:{shape:'rect', x:200, y:210, w:22, h:10, color:'#c0392b', label:'Rassvet'}
+    },
+    {
+      id:'nauka', nome:'Nauka (MLM)', agenzia:'Roscosmos', anno:2021, tipo:'Laboratorio/Propulsione',
+      massaKg:20000, lunghezzaM:13.0, diametroM:4.2,
+      lancio:{data:'2021-07-21', vettore:'Proton-M', sito:'Baikonur'},
+      vitaABordo:'Aggiunge laboratorio, propulsione e sistemi vita moderni.',
+      attrezzature:['Braccio ERA', 'Sistemi vita', 'Propulsione'],
+      curiosita:'Dopo l’attracco accese i motori accidentalmente, ruotando la ISS.',
+      indizi:{
+        facile:'Grande laboratorio russo aggiunto nel 2021.',
+        medio:'Include propulsione autonoma e braccio robotico europeo ERA.',
+        difficile:'Ha sostituito Pirs; lanciato su Proton-M.'
+      },
+      slot:{shape:'rect', x:60, y:140, w:30, h:14, color:'#c0392b', label:'Nauka'}
+    },
+    {
+      id:'prichal', nome:'Prichal', agenzia:'Roscosmos', anno:2021, tipo:'Nodo di attracco',
+      massaKg:4900, lunghezzaM:3.3, diametroM:4.6,
+      lancio:{data:'2021-11-24', vettore:'Soyuz-2.1b', sito:'Baikonur'},
+      vitaABordo:'Nodo sferico con sei porti per veicoli russi.',
+      attrezzature:['6 porti di attracco', 'Condotti e interfacce'],
+      curiosita:'Significa “Molo”.',
+      indizi:{
+        facile:'Nodo russo sferico con sei porti (2021).',
+        medio:'Serve ad ampliare il numero di attracchi sul segmento russo.',
+        difficile:'Installato all’estremità del segmento russo, dopo il laboratorio MLM.'
+      },
+      slot:{shape:'circle', cx:30, cy:147, r:9, color:'#c0392b', label:'Prichal'}
+    },
+
+    // USA (11)
+    {
+      id:'unity', nome:'Unity (Node 1)', agenzia:'NASA', anno:1998, tipo:'Nodo di collegamento',
+      massaKg:11100, lunghezzaM:5.5, diametroM:4.6,
+      lancio:{data:'1998-12-04', vettore:'Space Shuttle Endeavour (STS-88)', sito:'KSC'},
+      vitaABordo:'Collega segmenti USA e Russia; primo modulo USA.',
+      attrezzature:['6 portelli CBM'],
+      curiosita:'Costruito in Italia da Alenia/Thales come struttura.',
+      indizi:{
+        facile:'Primo nodo USA, collega Russia e USA nel 1998.',
+        medio:'Ha sei portelli e apre la via ai laboratori occidentali.',
+        difficile:'Fu agganciato a Zarya durante STS-88.'
+      },
+      slot:{shape:'rect', x:260, y:140, w:28, h:14, color:'#2980b9', label:'Unity'}
+    },
+    {
+      id:'destiny', nome:'Destiny', agenzia:'NASA', anno:2001, tipo:'Laboratorio',
+      massaKg:14500, lunghezzaM:8.5, diametroM:4.3,
+      lancio:{data:'2001-02-07', vettore:'Space Shuttle Atlantis (STS-98)', sito:'KSC'},
+      vitaABordo:'Laboratorio USA principale, centinaia di esperimenti.',
+      attrezzature:['Rack esperimenti', 'Sistemi controllo ambiente'],
+      curiosita:'Fulcro della ricerca USA in microgravità.',
+      indizi:{
+        facile:'Laboratorio USA installato nel 2001.',
+        medio:'Cilindrico, collegato alla catena di nodi verso ovest.',
+        difficile:'Portato da STS-98 e collegato oltre Harmony.'
+      },
+      slot:{shape:'rect', x:440, y:140, w:30, h:14, color:'#2980b9', label:'Destiny'}
+    },
+    {
+      id:'quest', nome:'Quest (Airlock)', agenzia:'NASA', anno:2001, tipo:'Airlock EVA',
+      massaKg:6000, lunghezzaM:5.5, diametroM:2.8,
+      lancio:{data:'2001-07-12', vettore:'Space Shuttle Atlantis (STS-104)', sito:'KSC'},
+      vitaABordo:'Airlock USA per EVA con tute EMU e Orlan.',
+      attrezzature:['Camera equipaggio', 'Camera attrezzature'],
+      curiosita:'Ha supportato la maggior parte delle EVA USA.',
+      indizi:{
+        facile:'Airlock americano installato nel 2001.',
+        medio:'Permette l’uso di tute EMU e russe.',
+        difficile:'Installato vicino ai nodi USA, usato per EVA di assemblaggio.'
+      },
+      slot:{shape:'rect', x:320, y:210, w:20, h:12, color:'#2980b9', label:'Quest'}
+    },
+    {
+      id:'harmony', nome:'Harmony (Node 2)', agenzia:'NASA', anno:2007, tipo:'Nodo di collegamento',
+      massaKg:14000, lunghezzaM:7.2, diametroM:4.6,
+      lancio:{data:'2007-10-23', vettore:'Space Shuttle Discovery (STS-120)', sito:'KSC'},
+      vitaABordo:'Corridoio centrale verso Columbus e Kibo.',
+      attrezzature:['6 portelli CBM'],
+      curiosita:'Nodo costruito in Italia da Thales Alenia.',
+      indizi:{
+        facile:'Nodo USA del 2007 che collega ai laboratori europeo e giapponese.',
+        medio:'Fu spostato di posizione dopo l’installazione iniziale.',
+        difficile:'Nodo 2 collegato fra Unity e Destiny.'
+      },
+      slot:{shape:'rect', x:360, y:140, w:30, h:14, color:'#2980b9', label:'Harmony'}
+    },
+    {
+      id:'tranquility', nome:'Tranquility (Node 3)', agenzia:'NASA', anno:2010, tipo:'Supporto vitale/Node',
+      massaKg:14800, lunghezzaM:6.7, diametroM:4.6,
+      lancio:{data:'2010-02-08', vettore:'Space Shuttle Endeavour (STS-130)', sito:'KSC'},
+      vitaABordo:'Ospita sistemi vita, fitness e interfacce per Cupola, BEAM, Bishop.',
+      attrezzature:['Sistemi ECLSS', 'Rack fitness'],
+      curiosita:'Anch’esso di produzione italiana (Thales Alenia).',
+      indizi:{
+        facile:'Nodo USA del 2010 che ospita Cupola e moduli commerciali.',
+        medio:'Contiene gran parte dei sistemi di supporto vitale.',
+        difficile:'Installato con la stessa missione che portò Cupola.'
+      },
+      slot:{shape:'rect', x:280, y:210, w:28, h:14, color:'#2980b9', label:'Tranquility'}
+    },
+    {
+      id:'cupola', nome:'Cupola', agenzia:'NASA', anno:2010, tipo:'Osservatorio/Robotica',
+      massaKg:1800, lunghezzaM:1.5, diametroM:2.95,
+      lancio:{data:'2010-02-08', vettore:'Space Shuttle Endeavour (STS-130)', sito:'KSC'},
+      vitaABordo:'Finestra panoramica e postazione robotica preferita dagli astronauti.',
+      attrezzature:['7 finestre', 'Workstation Canadarm2'],
+      curiosita:'Le foto iconiche della Terra arrivano spesso da qui.',
+      indizi:{
+        facile:'Finestra multipla installata nel 2010, vista spettacolare sulla Terra.',
+        medio:'È montata su un nodo che contiene sistemi vita.',
+        difficile:'Struttura “vetrata” con 7 oblò collegata a Node 3.'
+      },
+      slot:{shape:'rect', x:280, y:260, w:16, h:10, color:'#2980b9', label:'Cupola'}
+    },
+    {
+      id:'leonardo', nome:'Leonardo (PMM)', agenzia:'NASA/ASI', anno:2011, tipo:'Logistica',
+      massaKg:10100, lunghezzaM:6.4, diametroM:4.6,
+      lancio:{data:'2011-02-24', vettore:'Space Shuttle Discovery (STS-133)', sito:'KSC'},
+      vitaABordo:'Magazzino pressurizzato permanente per stivaggio.',
+      attrezzature:['Rack logistici', 'Interfacce CBM'],
+      curiosita:'Costruito a Torino (Thales Alenia).',
+      indizi:{
+        facile:'Modulo logistico italiano, reso permanente nel 2011.',
+        medio:'Deriva dagli MPLM riutilizzabili.',
+        difficile:'Agganciato come PMM dopo STS-133.'
+      },
+      slot:{shape:'rect', x:240, y:210, w:24, h:12, color:'#2980b9', label:'Leonardo'}
+    },
+    {
+      id:'beam', nome:'BEAM', agenzia:'NASA/Bigelow', anno:2016, tipo:'Habitat espandibile (sperimentale)',
+      massaKg:1600, lunghezzaM:4.0, diametroM:3.2,
+      lancio:{data:'2016-04-08', vettore:'Falcon 9 (CRS-8)', sito:'CCAFS'},
+      vitaABordo:'Testa tecnologie di habitat gonfiabili (volume ~16 m³).',
+      attrezzature:['Struttura espandibile', 'Sensori'],
+      curiosita:'Primo modulo espandibile sulla ISS.',
+      indizi:{
+        facile:'Habitat espandibile testato dal 2016.',
+        medio:'È collegato al nodo che ospita Cupola.',
+        difficile:'Installato su Node 3 dopo missione CRS-8.'
+      },
+      slot:{shape:'rect', x:240, y:232, w:18, h:10, color:'#7f8c8d', label:'BEAM'}
+    },
+    {
+      id:'bishop', nome:'Bishop Airlock', agenzia:'Commerciale', anno:2020, tipo:'Airlock commerciale',
+      massaKg:1100, lunghezzaM:1.5, diametroM:1.0,
+      lancio:{data:'2020-12-06', vettore:'Falcon 9 (CRS-21)', sito:'KSC'},
+      vitaABordo:'Airlock commerciale per payload e smaltimento rifiuti.',
+      attrezzature:['Airlock modulare', 'Interfacce payload'],
+      curiosita:'Primo modulo commerciale permanente sulla ISS.',
+      indizi:{
+        facile:'Airlock commerciale arrivato nel 2020.',
+        medio:'È agganciato al nodo con Cupola e BEAM.',
+        difficile:'Gestito da Nanoracks, installato su Node 3.'
+      },
+      slot:{shape:'rect', x:320, y:232, w:18, h:10, color:'#7f8c8d', label:'Bishop'}
+    },
+    {
+      id:'ida2', nome:'IDA-2', agenzia:'NASA', anno:2016, tipo:'Adattatore di attracco',
+      massaKg:526, lunghezzaM:1.1, diametroM:1.6,
+      lancio:{data:'2016-06-18', vettore:'Falcon 9 (CRS-9 ~ install 2016-08 EVA)', sito:'CCAFS'},
+      vitaABordo:'Permette l’attracco dei veicoli commerciali (Crew Dragon).',
+      attrezzature:['Interfaccia IDSS'],
+      curiosita:'Sostituisce IDA-1 perso in un lancio.',
+      indizi:{
+        facile:'Adattatore per Crew Dragon installato nel 2016.',
+        medio:'Montato su un portello esterno del nodo USA anteriore.',
+        difficile:'Installato su PMA-2 al nodo Harmony.'
+      },
+      slot:{shape:'circle', cx:392, cy:147, r:6, color:'#2980b9', label:'IDA-2'}
+    },
+    {
+      id:'ida3', nome:'IDA-3', agenzia:'NASA', anno:2019, tipo:'Adattatore di attracco',
+      massaKg:526, lunghezzaM:1.1, diametroM:1.6,
+      lancio:{data:'2019-07-25', vettore:'Falcon 9 (CRS-18 ~ install 2019-08 EVA)', sito:'CCAFS'},
+      vitaABordo:'Secondo adattatore per aumentare ridondanza di attracchi.',
+      attrezzature:['Interfaccia IDSS'],
+      curiosita:'Installato su PMA-3 spostato su Harmony.',
+      indizi:{
+        facile:'Altro adattatore di attracco (2019).',
+        medio:'Lavora insieme al “gemello” del 2016.',
+        difficile:'Installato su Harmony/zenith via EVA nel 2019.'
+      },
+      slot:{shape:'circle', cx:360, cy:90, r:6, color:'#2980b9', label:'IDA-3'}
+    },
+
+    // EUROPA (1)
+    {
+      id:'columbus', nome:'Columbus', agenzia:'ESA', anno:2008, tipo:'Laboratorio',
+      massaKg:12800, lunghezzaM:6.9, diametroM:4.5,
+      lancio:{data:'2008-02-07', vettore:'Space Shuttle Atlantis (STS-122)', sito:'KSC'},
+      vitaABordo:'Laboratorio europeo per biologia, fisica dei fluidi, medicina.',
+      attrezzature:['Rack esperimenti', 'Interfacce esterne'],
+      curiosita:'Grande contributo europeo; controllo da Oberpfaffenhofen.',
+      indizi:{
+        facile:'Laboratorio europeo installato nel 2008.',
+        medio:'È collegato sul lato del nodo USA centrale.',
+        difficile:'Agganciato a Harmony (lato destro/tribordo).'
+      },
+      slot:{shape:'rect', x:360, y:90, w:28, h:12, color:'#27ae60', label:'Columbus'}
+    },
+
+    // GIAPPONE (1)
+    {
+      id:'kibo', nome:'Kibo (JEM)', agenzia:'JAXA', anno:2008, tipo:'Laboratorio',
+      massaKg:15000, lunghezzaM:11.2, diametroM:4.4,
+      lancio:{data:'2008-2009', vettore:'Space Shuttle (missioni multiple)', sito:'KSC'},
+      vitaABordo:'Il laboratorio più grande; include loggia esterna e braccio robotico.',
+      attrezzature:['Modulo pressurizzato', 'ELM', 'Piattaforma esterna', 'Braccio JEMRMS'],
+      curiosita:'Assemblato in più voli Shuttle (2008-2009).',
+      indizi:{
+        facile:'Grande laboratorio giapponese con piattaforma esterna.',
+        medio:'È collegato vicino a Destiny tramite il nodo centrale.',
+        difficile:'Include JEMRMS e una loggia esterna per esperimenti.'
+      },
+      slot:{shape:'rect', x:440, y:90, w:30, h:12, color:'#8e44ad', label:'Kibo'}
+    }
+  ];
+
+  // Ordine cronologico “vero” per il puzzle (20 elementi)
+  const ORDER = [
+    'zarya','unity','zvezda','destiny','quest','pirs','harmony','columbus','kibo','poisk',
+    'tranquility','cupola','rassvet','leonardo','beam','ida2','ida3','bishop','nauka','prichal'
+  ];
+
+  // ==========================
+  // Stato di gioco
+  // ==========================
+  let placed = new Set();
+  let currentIndex = 0; // quanti corretti
+  let checkpoint = 0;   // salva ogni 5 corretti
+  let filteredQuery = '';
+  let selectedModuleId = null; // per la modale
+
+  const issSvg = document.getElementById('issSvg');
+  const listEl = document.getElementById('list');
+  const indizioBox = document.getElementById('indizioBox');
+  const yearBox = document.getElementById('yearBox');
+  const progressTxt = document.getElementById('progressTxt');
+  const checkpointTxt = document.getElementById('checkpointTxt');
+  const searchInput = document.getElementById('search');
+  const toast = document.getElementById('toast');
+
+  // Modal refs
+  const modal = document.getElementById('modal');
+  const mTitle = document.getElementById('mTitle');
+  const mContent = document.getElementById('mContent');
+  const closeModalBtn = document.getElementById('closeModal');
+  const backBtn = document.getElementById('backBtn');
+  const attachBtn = document.getElementById('attachBtn');
+  const win = document.getElementById('win');
+
+  // Helpers
+  const byId = id => MODULES.find(m=>m.id===id);
+  const shuffle = arr => arr.map(v=>({v, r:Math.random()})).sort((a,b)=>a.r-b.r).map(x=>x.v);
+
+  // Timeline anni
+  const TIMELINE_YEARS = [1998,2000,2001,2007,2008,2009,2010,2011,2016,2019,2020,2021];
+  function renderTimeline(){
+    const t = document.getElementById('timeline');
+    t.innerHTML = '';
+    const target = byId(ORDER[currentIndex]);
+    for(const y of TIMELINE_YEARS){
+      const el = document.createElement('span');
+      el.className = 'tick' + ((target && target.anno===y)?' active':'');
+      el.textContent = y;
+      t.appendChild(el);
+    }
+  }
+
+  // Disegna gli slot sullo schema
+  function drawSlots(){
+    // pulisci vecchi
+    issSvg.querySelectorAll('.slot,.placed,.lbl').forEach(n=>n.remove());
+    // disegna tutti gli slot (in chiaro) e quelli piazzati (riempiti)
+    for(const m of MODULES){
+      const isPlaced = placed.has(m.id);
+      const s = m.slot;
+      if(!s) continue;
+      if(s.shape==='rect'){
+        const r = document.createElementNS('http://www.w3.org/2000/svg','rect');
+        r.setAttribute('x', s.x);
+        r.setAttribute('y', s.y);
+        r.setAttribute('width', s.w);
+        r.setAttribute('height', s.h);
+        r.setAttribute('rx', 3);
+        r.setAttribute('ry', 3);
+        r.setAttribute('class', isPlaced? 'placed' : 'slot');
+        r.setAttribute('fill', isPlaced? s.color : 'rgba(148,163,184,.08)');
+        r.setAttribute('opacity', isPlaced? 1 : .6);
+        issSvg.appendChild(r);
+        if(isPlaced){
+          const tx = document.createElementNS('http://www.w3.org/2000/svg','text');
+          tx.setAttribute('x', s.x + s.w/2);
+          tx.setAttribute('y', s.y + s.h/2 + 3);
+          tx.setAttribute('text-anchor','middle');
+          tx.setAttribute('class','lbl');
+          tx.textContent = m.slot.label;
+          issSvg.appendChild(tx);
+        }
+      } else if(s.shape==='circle'){
+        const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+        c.setAttribute('cx', s.cx);
+        c.setAttribute('cy', s.cy);
+        c.setAttribute('r', s.r);
+        c.setAttribute('class', isPlaced? 'placed' : 'slot');
+        c.setAttribute('fill', isPlaced? s.color : 'rgba(148,163,184,.08)');
+        c.setAttribute('opacity', isPlaced? 1 : .6);
+        issSvg.appendChild(c);
+        if(isPlaced){
+          const tx = document.createElementNS('http://www.w3.org/2000/svg','text');
+          tx.setAttribute('x', s.cx);
+          tx.setAttribute('y', s.cy + 12);
+          tx.setAttribute('text-anchor','middle');
+          tx.setAttribute('class','lbl');
+          tx.textContent = m.slot.label;
+          issSvg.appendChild(tx);
+        }
+      }
+    }
+  }
+
+  // Genera indizi con difficoltà crescente
+  function currentClue(){
+    const id = ORDER[currentIndex];
+    const m = byId(id);
+    if(!m) return {text:'—', year:'—'};
+    const level = currentIndex < 7 ? 'facile' : (currentIndex < 14 ? 'medio' : 'difficile');
+    return {text:m.indizi[level], year:m.anno};
+  }
+
+  function updateHUD(){
+    const {text, year} = currentClue();
+    indizioBox.textContent = 'Indizio: ' + text;
+    yearBox.textContent = 'Anno target: ' + year;
+    progressTxt.textContent = `Moduli corretti: ${currentIndex}/20`;
+    checkpointTxt.textContent = `Checkpoint: ${checkpoint}`;
+    renderTimeline();
+  }
+
+  function renderList(){
+    // Moduli rimanenti (non piazzati), ordine sparso, filtrati
+    const remaining = MODULES.filter(m=>!placed.has(m.id));
+    const q = filteredQuery.trim().toLowerCase();
+    const filtered = q
+      ? remaining.filter(m=>
+          m.nome.toLowerCase().includes(q) ||
+          (m.agenzia||'').toLowerCase().includes(q) ||
+          String(m.anno).includes(q)
+        )
+      : remaining;
+    const shuffled = shuffle(filtered);
+
+    listEl.innerHTML='';
+    for(const m of shuffled){
+      const card = document.createElement('div');
+      card.className = 'mod-card';
+
+      const badge = document.createElement('div');
+      badge.className = 'badge';
+      const col = m.agenzia==='Roscosmos' ? '#c0392b' :
+                  m.agenzia==='NASA' || m.agenzia==='NASA/ASI' ? '#2980b9' :
+                  m.agenzia==='ESA' ? '#27ae60' :
+                  m.agenzia==='JAXA' ? '#8e44ad' : '#7f8c8d';
+      badge.style.background = col;
+      badge.textContent = (m.anno+'').slice(-2);
+
+      const info = document.createElement('div');
+      info.className = 'info';
+      const n = document.createElement('div'); n.className='name'; n.textContent = m.nome;
+      const s = document.createElement('div'); s.className='sub'; s.textContent = `${m.agenzia} · ${m.anno} · ${m.tipo}`;
+      info.appendChild(n); info.appendChild(s);
+
+      const btn = document.createElement('button');
+      btn.textContent = 'Dettagli';
+      btn.onclick = ()=> openDetails(m.id);
+
+      card.appendChild(badge); card.appendChild(info); card.appendChild(btn);
+      listEl.appendChild(card);
+    }
+  }
+
+  function openDetails(id){
+    selectedModuleId = id;
+    const m = byId(id);
+    mTitle.textContent = m.nome;
+    mContent.innerHTML = `
+      <div class="kv"><div class="k">Agenzia</div><div class="v">${m.agenzia}</div></div>
+      <div class="kv"><div class="k">Anno</div><div class="v">${m.anno}</div></div>
+      <div class="kv"><div class="k">Tipo</div><div class="v">${m.tipo}</div></div>
+      <div class="kv"><div class="k">Dimensioni</div><div class="v">${fmt(m.lunghezzaM,' m')} × ${fmt(m.diametroM,' m')}</div></div>
+      <div class="kv"><div class="k">Massa</div><div class="v">${fmt(m.massaKg,' kg')}</div></div>
+      <div class="kv"><div class="k">Lancio</div><div class="v">${m.lancio.data} · ${m.lancio.vettore} · ${m.lancio.sito}</div></div>
+      <div class="kv"><div class="k">Vita a bordo</div><div class="v">${m.vitaABordo}</div></div>
+      <div class="kv"><div class="k">Attrezzature</div><div class="v">${m.attrezzature.join(', ')}</div></div>
+      <div class="kv"><div class="k">Curiosità</div><div class="v">${m.curiosita}</div></div>
+      <div class="kv"><div class="k">Indizio</div><div class="v">${currentClue().text}</div></div>
+    `;
+    modal.classList.add('open');
+  }
+
+  function fmt(v,unit=''){
+    if(v===undefined || v===null || Number.isNaN(v)) return '—';
+    return new Intl.NumberFormat('it-IT', {maximumFractionDigits:2}).format(v)+unit;
+  }
+
+  function attachSelected(){
+    if(!selectedModuleId) return;
+    const expected = ORDER[currentIndex];
+    if(selectedModuleId === expected){
+      placed.add(selectedModuleId);
+      currentIndex++;
+      checkpoint = Math.floor(currentIndex/5)*5;
+      drawSlots();
+      renderList();
+      updateHUD();
+      showToast('✅ Corretto: '+ byId(selectedModuleId).nome + ' agganciato.');
+      // fine gioco
+      if(currentIndex===ORDER.length){
+        setTimeout(()=> win.classList.add('open'), 450);
+      }
+    } else {
+      // errore -> reset a checkpoint
+      showToast('❌ Sbagliato. Torni al checkpoint ('+checkpoint+').');
+      // ricostruisci placed = primi N dell'ordine
+      const keep = new Set(ORDER.slice(0, checkpoint));
+      placed = keep;
+      currentIndex = checkpoint;
+      drawSlots();
+      renderList();
+      updateHUD();
+    }
+    closeModal();
+  }
+
+  function closeModal(){ modal.classList.remove('open'); }
+
+  function showToast(msg){
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(()=> toast.classList.remove('show'), 2200);
+  }
+
+  // Ricerca
+  searchInput.addEventListener('input', (e)=>{ filteredQuery = e.target.value; renderList(); });
+
+  // Modal events
+  closeModalBtn.onclick = closeModal;
+  backBtn.onclick = closeModal;
+  attachBtn.onclick = attachSelected;
+  modal.addEventListener('click', (e)=>{ if(e.target===modal) closeModal(); });
+
+  // Avvio
+  function init(){
+    drawSlots();
+    renderList();
+    updateHUD();
+  }
+  init();
+  </script>
+</body>
+</html>
